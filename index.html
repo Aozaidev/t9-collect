@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>Aozaink · 九键盲打数据收集器</title>
+<style>
+:root {
+  --bg: #F5F1E8;
+  --text: #1E1C1A;
+  --sub: #6E675F;
+  --chip-bg: #EAE4D8;
+  --chip-bd: #D4CBB8;
+  --accent: #B8261A;
+  --kb-bg: #E9E9ED;
+  --kb-side: #E0E1E7;
+  --key-face: #FFFFFF;
+  --key-press: #E1E3EA;
+  --key-act: #D5D7DE;
+  --key-act-press: #C5C8D1;
+  --kb-text: #1C1D22;
+  --kb-sub: #6E717C;
+  --card-bg: #FAF7F0;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #181615;
+    --text: #EFEAE2;
+    --sub: #A59E94;
+    --chip-bg: #2A2724;
+    --chip-bd: #3D3934;
+    --accent: #D64830;
+    --kb-bg: #1B1B1D;
+    --kb-side: #242428;
+    --key-face: #323236;
+    --key-press: #44444A;
+    --key-act: #28282C;
+    --key-act-press: #3A3A40;
+    --kb-text: #F2F2F5;
+    --kb-sub: #9C9DA6;
+    --card-bg: #22201E;
+  }
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body {
+  margin: 0; padding: 0;
+  width: 100%; height: 100dvh;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Helvetica Neue", sans-serif;
+  user-select: none; -webkit-user-select: none;
+  touch-action: manipulation;
+  overscroll-behavior: none;
+}
+.app {
+  display: flex; flex-direction: column;
+  width: 100%; height: 100dvh;
+  max-width: 520px; margin: 0 auto;
+}
+.top {
+  padding: calc(env(safe-area-inset-top, 0px) + 10px) 14px 6px;
+  flex-shrink: 0;
+}
+.hdr {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 8px;
+}
+.title { font-size: 15px; font-weight: 700; letter-spacing: 0.02em; }
+.export-btn {
+  font-size: 12px; font-weight: 600;
+  color: var(--accent);
+  background: var(--chip-bg);
+  border: 1px solid var(--chip-bd);
+  border-radius: 6px;
+  padding: 5px 10px;
+  cursor: pointer;
+}
+.row {
+  display: flex; align-items: center; gap: 5px;
+  margin-top: 7px;
+}
+.spacer-h { flex: 1; }
+.chip {
+  font-size: 11.5px; line-height: 26px; height: 26px;
+  padding: 0 9px; border-radius: 6px;
+  background: var(--chip-bg);
+  border: 1px solid var(--chip-bd);
+  color: var(--sub);
+  text-align: center; white-space: nowrap;
+  cursor: pointer;
+}
+.chip.flex { flex: 1; padding: 0 4px; }
+.chip.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff; font-weight: 700;
+}
+.prompt-wrap {
+  margin-top: 18px; text-align: center;
+}
+.prompt-text {
+  font-size: 26px; font-weight: 700; letter-spacing: 0.06em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  line-height: 1.25;
+}
+.prompt-meta {
+  margin-top: 6px; font-size: 12px; color: var(--sub);
+}
+.prog-track {
+  margin: 8px 28px 0; height: 3px; border-radius: 2px;
+  background: var(--chip-bd); overflow: hidden;
+}
+.prog-fill {
+  height: 100%; width: 0%;
+  background: var(--accent);
+  transition: width 60ms linear;
+}
+.mid-spacer { flex: 1; }
+
+.kb-shell {
+  flex-shrink: 0;
+  background: var(--kb-bg);
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
+  border-radius: 12px 12px 0 0;
+  touch-action: none;
+}
+.kb-bar {
+  height: 34px; display: flex; align-items: center; justify-content: center;
+  font-size: 11px; color: var(--kb-sub); padding: 0 10px;
+}
+.kb-panel {
+  display: flex; flex-direction: column;
+  padding: 2px 3px 0;
+  height: 216px; /* updated dynamically by height level */
+}
+.kb-upper { flex: 3; display: flex; min-height: 0; }
+.kb-side {
+  width: 54px; margin: 3px; border-radius: 6px;
+  background: var(--kb-side);
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: space-around;
+  color: var(--kb-sub); font-size: 14px;
+}
+.t9-grid {
+  flex: 1; display: flex; flex-direction: column;
+  touch-action: none;
+}
+.t9-row { flex: 1; display: flex; min-height: 0; }
+.t9-key {
+  flex: 1; margin: 3px; border-radius: 5.5px;
+  background: var(--key-face); color: var(--kb-text);
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  pointer-events: none; /* grid handles all touches cleanly */
+}
+.t9-key.pressed { background: var(--key-press); }
+.t9-num { font-size: 10px; color: var(--kb-sub); line-height: 1.1; }
+.t9-abc { font-size: 15px; font-weight: 700; line-height: 1.2; }
+
+.kb-right {
+  width: 58px; display: flex; flex-direction: column;
+}
+.kb-btn {
+  margin: 3px; border-radius: 5.5px; border: none;
+  background: var(--key-act); color: var(--kb-text);
+  font-size: 13px; font-weight: 500;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; padding: 0;
+}
+.kb-btn:active { background: var(--key-act-press); }
+.kb-btn.accent { background: var(--accent); color: #fff; font-weight: 700; }
+.kb-btn.face { background: var(--key-face); }
+.kb-bottom { flex: 1; display: flex; min-height: 0; }
+
+/* Export / Heatmap Modal */
+.modal-mask {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.48);
+  display: none; align-items: center; justify-content: center;
+  padding: 16px; z-index: 99;
+}
+.modal-mask.show { display: flex; }
+.modal {
+  width: 100%; max-width: 420px; max-height: 88dvh; overflow-y: auto;
+  background: var(--card-bg); color: var(--text);
+  border-radius: 14px; padding: 16px;
+  border: 1px solid var(--chip-bd);
+}
+.modal h3 { margin: 0 0 8px; font-size: 16px; }
+.stat-line { font-size: 13px; color: var(--sub); margin: 4px 0; line-height: 1.5; }
+.canvas-wrap {
+  margin: 12px 0; background: var(--kb-bg); border-radius: 8px; padding: 8px;
+}
+canvas { width: 100%; height: auto; display: block; border-radius: 6px; }
+.modal-actions {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px;
+}
+.m-btn {
+  padding: 10px 8px; border-radius: 8px; border: 1px solid var(--chip-bd);
+  background: var(--chip-bg); color: var(--text);
+  font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.m-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.m-btn.danger { color: #C9302C; }
+.toast {
+  position: fixed; top: 18%; left: 50%; transform: translateX(-50%);
+  background: rgba(24,22,20,0.88); color: #fff;
+  padding: 8px 14px; border-radius: 8px; font-size: 13px;
+  opacity: 0; pointer-events: none; transition: opacity 160ms;
+  z-index: 120;
+}
+.toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top">
+    <div class="hdr">
+      <div class="title">Aozaink · 九键盲打收集器</div>
+      <button class="export-btn" id="btnExport">已采 0 句 · 导出</button>
+    </div>
+    <div class="row">
+      <div class="chip on" data-set="A">套题A·覆盖</div>
+      <div class="chip" data-set="B">套题B·盲测</div>
+      <div class="spacer-h"></div>
+      <div class="chip" data-h="0">紧凑</div>
+      <div class="chip on" data-h="1">标准</div>
+      <div class="chip" data-h="2">加高</div>
+    </div>
+    <div class="row">
+      <div class="chip flex on" data-pos="right_one_hand">右手单手</div>
+      <div class="chip flex" data-pos="left_one_hand">左手单手</div>
+      <div class="chip flex" data-pos="two_thumbs">双手拇指</div>
+      <div class="chip flex" data-pos="index_finger">食指</div>
+    </div>
+    <div class="prompt-wrap">
+      <div class="prompt-text" id="promptText">加载中…</div>
+      <div class="prompt-meta" id="promptMeta"></div>
+      <div class="prog-track"><div class="prog-fill" id="progFill"></div></div>
+    </div>
+  </div>
+
+  <div class="mid-spacer"></div>
+
+  <div class="kb-shell">
+    <div class="kb-bar">盲打模式 · 无需瞄准或退格，自然手速打完点「下一句」</div>
+    <div class="kb-panel" id="kbPanel">
+      <div class="kb-upper">
+        <div class="kb-side"><span>，</span><span>。</span><span>？</span><span>！</span></div>
+        <div class="t9-grid" id="t9Grid">
+          <div class="t9-row">
+            <div class="t9-key" data-d="1"><div class="t9-num">1</div><div class="t9-abc">分词</div></div>
+            <div class="t9-key" data-d="2"><div class="t9-num">2</div><div class="t9-abc">ABC</div></div>
+            <div class="t9-key" data-d="3"><div class="t9-num">3</div><div class="t9-abc">DEF</div></div>
+          </div>
+          <div class="t9-row">
+            <div class="t9-key" data-d="4"><div class="t9-num">4</div><div class="t9-abc">GHI</div></div>
+            <div class="t9-key" data-d="5"><div class="t9-num">5</div><div class="t9-abc">JKL</div></div>
+            <div class="t9-key" data-d="6"><div class="t9-num">6</div><div class="t9-abc">MNO</div></div>
+          </div>
+          <div class="t9-row">
+            <div class="t9-key" data-d="7"><div class="t9-num">7</div><div class="t9-abc">PQRS</div></div>
+            <div class="t9-key" data-d="8"><div class="t9-num">8</div><div class="t9-abc">TUV</div></div>
+            <div class="t9-key" data-d="9"><div class="t9-num">9</div><div class="t9-abc">WXYZ</div></div>
+          </div>
+        </div>
+        <div class="kb-right">
+          <button class="kb-btn" style="flex:1" id="btnRetry">重打</button>
+          <button class="kb-btn accent" style="flex:2" id="btnNextRight">下一句</button>
+        </div>
+      </div>
+      <div class="kb-bottom">
+        <button class="kb-btn" style="width:54px" id="btnSkip">跳过</button>
+        <button class="kb-btn" style="width:50px">123</button>
+        <button class="kb-btn face" style="flex:1" id="btnNextSpace">空格 / 下一句</button>
+        <button class="kb-btn" style="width:50px">中/En</button>
+        <button class="kb-btn accent" style="width:58px;font-size:16px" id="btnNextEnter">↵</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-mask" id="modalMask">
+  <div class="modal">
+    <h3>收集统计 & 落点热力图</h3>
+    <div class="stat-line" id="modalStats"></div>
+    <div class="canvas-wrap"><canvas id="heatCanvas" width="360" height="240"></canvas></div>
+    <div class="stat-line" style="font-size:11.5px">绿点 = 命中目标键；红点 = 边缘误触（连线指向目标键中心）。数据自动保存在本地浏览器，不会上传任何服务器。</div>
+    <div class="modal-actions">
+      <button class="m-btn primary" id="btnDownload">下载 JSONL</button>
+      <button class="m-btn" id="btnCopy">复制全部数据</button>
+      <button class="m-btn danger" id="btnClear">清空本地数据</button>
+      <button class="m-btn" id="btnCloseModal">关闭</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const PROMPT_BANK = {"version":1,"meta":{"set_a_prompts":60,"set_a_chars":423,"set_a_taps":1074,"set_a_bigrams_total":57,"set_a_bigrams_met_target":52,"set_a_bigram_min_count":7,"set_b_prompts":50,"set_b_chars":302,"set_b_taps":910},"prompts":[{"id":"A01","set":"A","text":"对症下药出尔反尔","pinyin":"dui zheng xia yao chu er fan er","target_digits":"384943649429262483732637","char_digit_lens":[3,5,3,3,3,2,3,2]},{"id":"A02","set":"A","text":"畏首畏尾婆婆","pinyin":"wei shou wei wei po po","target_digits":"93474689349347676","char_digit_lens":[3,4,3,3,2,2]},{"id":"A03","set":"A","text":"可有可无菩萨","pinyin":"ke you ke wu pu sa","target_digits":"5396853987872","char_digit_lens":[2,3,2,2,2,2]},{"id":"A04","set":"A","text":"货真价实源源不断","pinyin":"huo zhen jia shi yuan yuan bu duan","target_digits":"486943654274498269826283826","char_digit_lens":[3,4,3,3,4,4,2,4]},{"id":"A05","set":"A","text":"因人而异大大咧咧","pinyin":"yin ren er yi da da lie lie","target_digits":"94673637943232543543","char_digit_lens":[3,3,2,2,2,2,3,3]},{"id":"A06","set":"A","text":"来来来鸭鸭觉得","pinyin":"lai lai lai ya ya jue de","target_digits":"524524524929258333","char_digit_lens":[3,3,3,2,2,3,2]},{"id":"A07","set":"A","text":"人去楼空自然而然","pinyin":"ren qu lou kong zi ran er ran","target_digits":"7367856856649472637726","char_digit_lens":[3,2,3,4,2,3,2,3]},{"id":"A08","set":"A","text":"错综复杂七嘴八舌","pinyin":"cuo zong fu za qi zui ba she","target_digits":"286966438927498422743","char_digit_lens":[3,4,2,2,2,3,2,3]},{"id":"A09","set":"A","text":"吞吞吐吐下雪了","pinyin":"tun tun tu tu xia xue le","target_digits":"886886888894298353","char_digit_lens":[3,3,2,2,3,3,2]},{"id":"A10","set":"A","text":"抓耳挠腮人言可畏","pinyin":"zhua er nao sai ren yan ke wei","target_digits":"94823762672473692653934","char_digit_lens":[4,2,3,3,3,3,2,3]},{"id":"A11","set":"A","text":"不得而知热泪盈眶","pinyin":"bu de er zhi re lei ying kuang","target_digits":"28333794473534946458264","char_digit_lens":[2,2,2,3,2,3,4,5]},{"id":"A12","set":"A","text":"有血有肉鬼鬼祟祟","pinyin":"you xue you rou gui gui sui sui","target_digits":"968983968768484484784784","char_digit_lens":[3,3,3,3,3,3,3,3]},{"id":"A13","set":"A","text":"温文尔雅拼多多","pinyin":"wen wen er ya pin duo duo","target_digits":"9369363792746386386","char_digit_lens":[3,3,2,2,3,3,3]},{"id":"A14","set":"A","text":"大发慈悲引人入胜","pinyin":"da fa ci bei yin ren ru sheng","target_digits":"3232242349467367874364","char_digit_lens":[2,2,2,3,3,3,2,5]},{"id":"A15","set":"A","text":"家破人亡绝绝子","pinyin":"jia po ren wang jue jue zi","target_digits":"54276736926458358394","char_digit_lens":[3,2,3,4,3,3,2]},{"id":"A16","set":"A","text":"那咋了嘛油然而生","pinyin":"na za le ma you ran er sheng","target_digits":"629253629687263774364","char_digit_lens":[2,2,2,2,3,3,2,5]},{"id":"A17","set":"A","text":"尽力而为服了服了","pinyin":"jin li er wei fu le fu le","target_digits":"546543793438533853","char_digit_lens":[3,2,2,3,2,2,2,2]},{"id":"A18","set":"A","text":"破罐破摔五大三粗","pinyin":"po guan po shuai wu da san cu","target_digits":"7648267674824983272628","char_digit_lens":[2,4,2,5,2,2,3,2]},{"id":"A19","set":"A","text":"白色恐怖为所欲为","pinyin":"bai se kong bu wei suo yu wei","target_digits":"2247356642893478698934","char_digit_lens":[3,2,4,2,3,3,2,3]},{"id":"A20","set":"A","text":"戛然而止大有人在","pinyin":"jia ran er zhi da you ren zai","target_digits":"5427263794432968736924","char_digit_lens":[3,3,2,3,2,3,3,3]},{"id":"A21","set":"A","text":"跃跃欲试居心叵测","pinyin":"yue yue yu shi ju xin po ce","target_digits":"98398398744589467623","char_digit_lens":[3,3,2,3,2,3,2,2]},{"id":"A22","set":"A","text":"合二为一望而却步","pinyin":"he er wei yi wang er que bu","target_digits":"43379349492643778328","char_digit_lens":[2,2,3,2,4,2,3,2]},{"id":"A23","set":"A","text":"忍辱负重丢三落四","pinyin":"ren ru fu zhong diu san la si","target_digits":"7367838946643487265274","char_digit_lens":[3,2,2,5,3,3,2,2]},{"id":"A24","set":"A","text":"话中有话无懈可击","pinyin":"hua zhong you hua wu xie ke ji","target_digits":"48294664968482989435354","char_digit_lens":[3,5,3,3,2,3,2,2]},{"id":"A25","set":"A","text":"咄咄逼人血盆大口","pinyin":"duo duo bi ren xue pen da kou","target_digits":"3863862473698373632568","char_digit_lens":[3,3,2,3,3,3,2,3]},{"id":"A26","set":"A","text":"华而不实杂七杂八","pinyin":"hua er bu shi za qi za ba","target_digits":"482372874492749222","char_digit_lens":[3,2,2,3,2,2,2,2]},{"id":"A27","set":"A","text":"眉飞色舞卡芙卡","pinyin":"mei fei se wu ka fu ka","target_digits":"6343347398523852","char_digit_lens":[3,3,2,2,2,2,2]},{"id":"A28","set":"A","text":"所作所为可歌可泣","pinyin":"suo zuo suo wei ke ge ke qi","target_digits":"78698678693453435374","char_digit_lens":[3,3,3,3,2,2,2,2]},{"id":"A29","set":"A","text":"悠哉悠哉那咋了","pinyin":"you zai you zai na za le","target_digits":"968924968924629253","char_digit_lens":[3,3,3,3,2,2,2]},{"id":"A30","set":"A","text":"荣华富贵不绝于耳","pinyin":"rong hua fu gui bu jue yu er","target_digits":"766448238484285839837","char_digit_lens":[4,3,2,3,2,3,2,2]},{"id":"A31","set":"A","text":"脱口而出打破","pinyin":"tuo kou er chu da po","target_digits":"886568372483276","char_digit_lens":[3,3,2,3,2,2]},{"id":"A32","set":"A","text":"茅塞顿开岌岌可危","pinyin":"mao se dun kai ji ji ke wei","target_digits":"62673386524545453934","char_digit_lens":[3,2,3,3,2,2,2,3]},{"id":"A33","set":"A","text":"破门而入夸大其词","pinyin":"po men er ru kua da qi ci","target_digits":"766363778582327424","char_digit_lens":[2,3,2,2,3,2,2,2]},{"id":"A34","set":"A","text":"大发雷霆我怕","pinyin":"da fa lei ting wo pa","target_digits":"323253484649672","char_digit_lens":[2,2,3,4,2,2]},{"id":"A35","set":"A","text":"匪我思存娃娃","pinyin":"fei wo si cun wa wa","target_digits":"33496742869292","char_digit_lens":[3,2,2,3,2,2]},{"id":"A36","set":"A","text":"不三不四婆婆妈妈","pinyin":"bu san bu si po po ma ma","target_digits":"28726287476766262","char_digit_lens":[2,3,2,2,2,2,2,2]},{"id":"A37","set":"A","text":"负责人可乐夸我","pinyin":"fu ze ren ke le kua wo","target_digits":"3893736535358296","char_digit_lens":[2,2,3,2,2,3,2]},{"id":"A38","set":"A","text":"扫福瑞口不择言","pinyin":"sao fu rui kou bu ze yan","target_digits":"726387845682893926","char_digit_lens":[3,2,3,3,2,2,3]},{"id":"A39","set":"A","text":"下里巴人怕了","pinyin":"xia li ba ren pa le","target_digits":"94254227367253","char_digit_lens":[3,2,2,3,2,2]},{"id":"A40","set":"A","text":"支离破碎那也","pinyin":"zhi li po sui na ye","target_digits":"94454767846293","char_digit_lens":[3,2,2,3,2,2]},{"id":"A41","set":"A","text":"艰苦朴素爷爷","pinyin":"jian ku pu su ye ye","target_digits":"54265878789393","char_digit_lens":[4,2,2,2,2,2]},{"id":"A42","set":"A","text":"得天独厚把握","pinyin":"de tian du hou ba wo","target_digits":"338426384682296","char_digit_lens":[2,4,2,3,2,2]},{"id":"A43","set":"A","text":"苦口婆心大恩大德","pinyin":"ku kou po xin da en da de","target_digits":"585687694632363233","char_digit_lens":[2,3,2,3,2,2,2,2]},{"id":"A44","set":"A","text":"大惊失色绿色","pinyin":"da jing shi se lv se","target_digits":"325464744735873","char_digit_lens":[2,4,3,2,2,2]},{"id":"A45","set":"A","text":"那我拉肚子帕鲁","pinyin":"na wo la du zi pa lu","target_digits":"62965238947258","char_digit_lens":[2,2,2,2,2,2,2]},{"id":"A46","set":"A","text":"得我卡册二人","pinyin":"de wo ka ce er ren","target_digits":"3396522337736","char_digit_lens":[2,2,2,2,2,3]},{"id":"A47","set":"A","text":"怕是空空如也","pinyin":"pa shi kong kong ru ye","target_digits":"72744566456647893","char_digit_lens":[2,3,4,4,2,2]},{"id":"A48","set":"A","text":"适可而止策略","pinyin":"shi ke er zhi ce lve","target_digits":"744533794423583","char_digit_lens":[3,2,2,3,2,3]},{"id":"A49","set":"A","text":"迫不得已打扰","pinyin":"po bu de yi da rao","target_digits":"7628339432726","char_digit_lens":[2,2,2,2,2,3]},{"id":"A50","set":"A","text":"总而言之图推","pinyin":"zong er yan zhi tu tui","target_digits":"96643792694488884","char_digit_lens":[4,2,3,3,2,3]},{"id":"A51","set":"A","text":"赞不绝口卡莎","pinyin":"zan bu jue kou ka sha","target_digits":"9262858356852742","char_digit_lens":[3,2,3,3,2,3]},{"id":"A52","set":"A","text":"哇塞巴西从容不迫","pinyin":"wa sai ba xi cong rong bu po","target_digits":"927242294266476642876","char_digit_lens":[2,3,2,2,4,4,2,2]},{"id":"A53","set":"A","text":"儿子托卡咋啦","pinyin":"er zi tuo ka za la","target_digits":"3794886529252","char_digit_lens":[2,2,3,2,2,2]},{"id":"A54","set":"A","text":"爸爸而已荷兰","pinyin":"ba ba er yi he lan","target_digits":"2222379443526","char_digit_lens":[2,2,2,2,2,3]},{"id":"A55","set":"A","text":"安居乐业垃圾","pinyin":"an ju le ye la ji","target_digits":"265853935254","char_digit_lens":[2,2,2,2,2,2]},{"id":"A56","set":"A","text":"阿姨而且鸭皮","pinyin":"a yi er qie ya pi","target_digits":"294377439274","char_digit_lens":[1,2,2,3,2,2]},{"id":"A57","set":"A","text":"借口吐了丫丫","pinyin":"jie kou tu le ya ya","target_digits":"54356888539292","char_digit_lens":[3,3,2,2,2,2]},{"id":"A58","set":"A","text":"尔虞我诈杀死","pinyin":"er yu wo zha sha si","target_digits":"37989694274274","char_digit_lens":[2,2,2,3,3,2]},{"id":"A59","set":"A","text":"而是尽心竭力","pinyin":"er shi jin xin jie li","target_digits":"3774454694654354","char_digit_lens":[2,3,3,3,3,2]},{"id":"A60","set":"A","text":"扎口脱离而言","pinyin":"za kou tuo li er yan","target_digits":"925688865437926","char_digit_lens":[2,3,3,2,2,3]},{"id":"B01","set":"B","text":"尊嘟假嘟官员","pinyin":"zun du jia du guan yuan","target_digits":"986385423848269826","char_digit_lens":[3,2,3,2,4,4]},{"id":"B02","set":"B","text":"居然手工饺子","pinyin":"ju ran shou gong jiao zi","target_digits":"5872674684664542694","char_digit_lens":[2,3,4,4,4,2]},{"id":"B03","set":"B","text":"自然多数大会","pinyin":"zi ran duo shu da hui","target_digits":"9472638674832484","char_digit_lens":[2,3,3,3,2,3]},{"id":"B04","set":"B","text":"深信不疑比例","pinyin":"shen xin bu yi bi li","target_digits":"743694628942454","char_digit_lens":[4,3,2,2,2,2]},{"id":"B05","set":"B","text":"网页影石生长","pinyin":"wang ye ying shi sheng zhang","target_digits":"92649394647447436494264","char_digit_lens":[4,2,4,3,5,5]},{"id":"B06","set":"B","text":"小学刮目相看","pinyin":"xiao xue gua mu xiang kan","target_digits":"94269834826894264526","char_digit_lens":[4,3,3,2,5,3]},{"id":"B07","set":"B","text":"母亲比赛黑神话","pinyin":"mu qin bi sai hei shen hua","target_digits":"68746247244347436482","char_digit_lens":[2,3,2,3,3,4,3]},{"id":"B08","set":"B","text":"玩了这时苦了","pinyin":"wan le zhe shi ku le","target_digits":"926539437445853","char_digit_lens":[3,2,3,3,2,2]},{"id":"B09","set":"B","text":"明白吉祥如意","pinyin":"ming bai ji xiang ru yi","target_digits":"646422454942647894","char_digit_lens":[4,3,2,5,2,2]},{"id":"B10","set":"B","text":"祖龙比比皆是","pinyin":"zu long bi bi jie shi","target_digits":"9856642424543744","char_digit_lens":[2,4,2,2,3,3]},{"id":"B11","set":"B","text":"我最狗主人","pinyin":"wo zui gou zhu ren","target_digits":"96984468948736","char_digit_lens":[2,3,3,3,3]},{"id":"B12","set":"B","text":"电竞皮动力","pinyin":"dian jing pi dong li","target_digits":"3426546474366454","char_digit_lens":[4,4,2,4,2]},{"id":"B13","set":"B","text":"想要痛心疾首","pinyin":"xiang yao tong xin ji shou","target_digits":"942649268664946547468","char_digit_lens":[5,3,4,3,2,4]},{"id":"B14","set":"B","text":"蒸蒸日上纽北","pinyin":"zheng zheng ri shang niu bei","target_digits":"94364943647474264648234","char_digit_lens":[5,5,2,5,3,3]},{"id":"B15","set":"B","text":"起来了半途而废","pinyin":"qi lai le ban tu er fei","target_digits":"74524532268837334","char_digit_lens":[2,3,2,3,2,2,3]},{"id":"B16","set":"B","text":"进行环境全女","pinyin":"jin xing huan jing quan nv","target_digits":"546946448265464782668","char_digit_lens":[3,4,4,4,4,2]},{"id":"B17","set":"B","text":"先生取而代之","pinyin":"xian sheng qu e dai zhi","target_digits":"942674364783324944","char_digit_lens":[4,5,2,1,3,3]},{"id":"B18","set":"B","text":"岗位命令纠结","pinyin":"gang wei ming ling jiu jie","target_digits":"426493464645464548543","char_digit_lens":[4,3,4,4,3,3]},{"id":"B19","set":"B","text":"减肥尴尬是呢","pinyin":"jian fei gan ga shi ne","target_digits":"54263344264274463","char_digit_lens":[4,3,3,2,3,2]},{"id":"B20","set":"B","text":"着急太多不知","pinyin":"zhao ji tai duo bu zhi","target_digits":"94265482438628944","char_digit_lens":[4,2,3,3,2,3]},{"id":"B21","set":"B","text":"我国你就金克丝","pinyin":"wo guo ni jiu jin ke si","target_digits":"96486645485465374","char_digit_lens":[2,3,2,3,3,2,2]},{"id":"B22","set":"B","text":"随机应变覆面系","pinyin":"sui ji ying bian fu mian xi","target_digits":"784549464242638642694","char_digit_lens":[3,2,4,4,2,4,2]},{"id":"B23","set":"B","text":"认为介绍缘分","pinyin":"ren wei jie shao yuan fen","target_digits":"73693454374269826336","char_digit_lens":[3,3,3,4,4,3]},{"id":"B24","set":"B","text":"一年一度来说","pinyin":"yi nian yi du lai shuo","target_digits":"94642694385247486","char_digit_lens":[2,4,2,2,3,4]},{"id":"B25","set":"B","text":"仔细嬛嬛啊啊啊","pinyin":"zi xi qiong qiong a a a","target_digits":"94947466474664222","char_digit_lens":[2,2,5,5,1,1,1]},{"id":"B26","set":"B","text":"两只资本真是","pinyin":"liang zhi zi ben zhen shi","target_digits":"54264944942369436744","char_digit_lens":[5,3,2,3,4,3]},{"id":"B27","set":"B","text":"劳逸结合命途","pinyin":"lao yi jie he ming tu","target_digits":"5269454343646488","char_digit_lens":[3,2,3,2,4,2]},{"id":"B28","set":"B","text":"嫌弃有恃无恐","pinyin":"xian qi you shi wu kong","target_digits":"942674968744985664","char_digit_lens":[4,2,3,3,2,4]},{"id":"B29","set":"B","text":"不可不如动作","pinyin":"bu ke bu ru dong zuo","target_digits":"285328783664986","char_digit_lens":[2,2,2,2,4,3]},{"id":"B30","set":"B","text":"我吧各种首先","pinyin":"wo ba ge zhong shou xian","target_digits":"9622439466474689426","char_digit_lens":[2,2,2,5,4,4]},{"id":"B31","set":"B","text":"义不容辞好像","pinyin":"yi bu rong ci hao xiang","target_digits":"942876642442694264","char_digit_lens":[2,2,4,2,3,5]},{"id":"B32","set":"B","text":"纳指怀疑男生","pinyin":"na zhi huai yi nan sheng","target_digits":"6294448249462674364","char_digit_lens":[2,3,4,2,3,5]},{"id":"B33","set":"B","text":"睡觉史低哈哈哈","pinyin":"shui jiao shi di ha ha ha","target_digits":"7484542674434424242","char_digit_lens":[4,4,3,2,2,2,2]},{"id":"B34","set":"B","text":"一只地下会儿","pinyin":"yi zhi di xia hui er","target_digits":"949443494248437","char_digit_lens":[2,3,2,3,3,2]},{"id":"B35","set":"B","text":"工程训练没什么","pinyin":"gong cheng xun lian mei shen me","target_digits":"4664243649865426634743663","char_digit_lens":[4,5,3,4,3,4,2]},{"id":"B36","set":"B","text":"宿傩川普存在","pinyin":"su nuo chuan pu cun zai","target_digits":"786862482678286924","char_digit_lens":[2,3,5,2,3,3]},{"id":"B37","set":"B","text":"看出你我不了","pinyin":"kan chu ni wo bu liao","target_digits":"5262486496285426","char_digit_lens":[3,3,2,2,2,4]},{"id":"B38","set":"B","text":"众星捧月搞笑","pinyin":"zhong xing peng yue gao xiao","target_digits":"94664946473649834269426","char_digit_lens":[5,4,4,3,3,4]},{"id":"B39","set":"B","text":"单电机手绳","pinyin":"dan dian ji shou sheng","target_digits":"326342654746874364","char_digit_lens":[3,4,2,4,5]},{"id":"B40","set":"B","text":"迫在眉睫适合","pinyin":"po zai mei jie shi he","target_digits":"7692463454374443","char_digit_lens":[2,3,3,3,3,2]},{"id":"B41","set":"B","text":"从不囚于永夜","pinyin":"cong bu qiu yu yong ye","target_digits":"26642874898966493","char_digit_lens":[4,2,3,2,4,2]},{"id":"B42","set":"B","text":"送你纯牛马","pinyin":"song ni chun niu ma","target_digits":"766464248664862","char_digit_lens":[4,2,4,3,2]},{"id":"B43","set":"B","text":"女朋友办公室","pinyin":"nv peng you ban gong shi","target_digits":"6873649682264664744","char_digit_lens":[2,4,3,3,4,3]},{"id":"B44","set":"B","text":"寿司郎字节","pinyin":"shou si lang zi jie","target_digits":"746874526494543","char_digit_lens":[4,2,4,2,3]},{"id":"B45","set":"B","text":"魏大勋整活","pinyin":"wei da xun zheng huo","target_digits":"9343298694364486","char_digit_lens":[3,2,3,5,3]},{"id":"B46","set":"B","text":"关注咱俩总结","pinyin":"guan zhu zan lia zong jie","target_digits":"48269489265429664543","char_digit_lens":[4,3,3,3,4,3]},{"id":"B47","set":"B","text":"放假了赛博敲钟","pinyin":"fang jia le sai bo qiao zhong","target_digits":"32645425372426742694664","char_digit_lens":[4,3,2,3,2,4,5]},{"id":"B48","set":"B","text":"新婚燕尔新周本","pinyin":"xin hun yan er xin zhou ben","target_digits":"946486926379469468236","char_digit_lens":[3,3,3,2,3,4,3]},{"id":"B49","set":"B","text":"做好身体弹幕","pinyin":"zuo hao shen ti dan mu","target_digits":"98642674368432668","char_digit_lens":[3,3,4,2,3,2]},{"id":"B50","set":"B","text":"寂寞小天才","pinyin":"ji mo xiao tian cai","target_digits":"546694268426224","char_digit_lens":[2,2,4,4,3]}]};
+const STORAGE_KEY = "aozaink_t9_collector_v1";
+const HEIGHT_PX = { 0: 188, 1: 218, 2: 248 };
+
+let activeSet = "A";
+let activePosture = "right_one_hand";
+let kbHeightLevel = 1;
+let promptIndex = 0;
+let currentTaps = [];
+let lastUpTs = 0;
+let records = loadRecords();
+
+const elPrompt = document.getElementById("promptText");
+const elMeta = document.getElementById("promptMeta");
+const elProg = document.getElementById("progFill");
+const elExport = document.getElementById("btnExport");
+const elPanel = document.getElementById("kbPanel");
+const elGrid = document.getElementById("t9Grid");
+const keyEls = Array.from(elGrid.querySelectorAll(".t9-key"));
+const modalMask = document.getElementById("modalMask");
+const toastEl = document.getElementById("toast");
+
+function showToast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add("show");
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(() => toastEl.classList.remove("show"), 1800);
+}
+function r2(v) { return Math.round(v * 100) / 100; }
+function r4(v) { return Math.round(v * 10000) / 10000; }
+function r5(v) { return Math.round(v * 100000) / 100000; }
+
+function loadRecords() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch { return []; }
+}
+function saveRecords() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(records)); } catch {}
+  elExport.textContent = `已采 ${records.length} 句 · 导出`;
+}
+
+function activeList() {
+  return PROMPT_BANK.prompts.filter(p => p.set === activeSet);
+}
+function curPrompt() {
+  const list = activeList();
+  return list[Math.max(0, Math.min(promptIndex, list.length - 1))];
+}
+
+function renderPrompt() {
+  const p = curPrompt();
+  const list = activeList();
+  elPrompt.textContent = p.text;
+  const n = p.target_digits.length;
+  elMeta.textContent = `${p.id} (${promptIndex + 1}/${list.length}) · 已击 ${currentTaps.length} / ${n}`;
+  elProg.style.width = `${Math.min(100, (currentTaps.length * 100) / Math.max(1, n))}%`;
+}
+
+function applyHeight() {
+  elPanel.style.height = `${HEIGHT_PX[kbHeightLevel] || 218}px`;
+}
+
+// Selector chips
+document.querySelectorAll("[data-set]").forEach(el => el.addEventListener("click", () => {
+  activeSet = el.dataset.set;
+  promptIndex = 0; currentTaps = []; lastUpTs = 0;
+  document.querySelectorAll("[data-set]").forEach(x => x.classList.toggle("on", x.dataset.set === activeSet));
+  renderPrompt();
+}));
+document.querySelectorAll("[data-h]").forEach(el => el.addEventListener("click", () => {
+  kbHeightLevel = Number(el.dataset.h);
+  document.querySelectorAll("[data-h]").forEach(x => x.classList.toggle("on", Number(x.dataset.h) === kbHeightLevel));
+  applyHeight();
+}));
+document.querySelectorAll("[data-pos]").forEach(el => el.addEventListener("click", () => {
+  activePosture = el.dataset.pos;
+  document.querySelectorAll("[data-pos]").forEach(x => x.classList.toggle("on", x.dataset.pos === activePosture));
+}));
+
+// Multi-touch aware grid touch tracker
+let activePtr = null; // { id, downX, downY, downTs, peakMajor, peakMinor, peakPressure, btn }
+
+function nearestKeyEl(clientX, clientY) {
+  let best = null, bestD = Infinity;
+  for (const el of keyEls) {
+    const rc = el.getBoundingClientRect();
+    if (clientX >= rc.left && clientX <= rc.right && clientY >= rc.top && clientY <= rc.bottom) return el;
+    const cx = (rc.left + rc.right) * 0.5, cy = (rc.top + rc.bottom) * 0.5;
+    const d = (clientX - cx) ** 2 + (clientY - cy) ** 2;
+    if (d < bestD) { bestD = d; best = el; }
+  }
+  return best;
+}
+
+function finalizePointer(upClientX, upClientY, upTs, maj, min, pres) {
+  if (!activePtr) return;
+  const p = activePtr;
+  activePtr = null;
+  if (p.btn) p.btn.classList.remove("pressed");
+  const gr = elGrid.getBoundingClientRect();
+  const gw = Math.max(1, gr.width), gh = Math.max(1, gr.height);
+  const dxPx = p.downX - gr.left, dyPx = p.downY - gr.top;
+  const uxPx = upClientX - gr.left, uyPx = upClientY - gr.top;
+  const hitEl = nearestKeyEl(upClientX, upClientY);
+  const hitDigit = hitEl ? hitEl.dataset.d : "5";
+  const iki = lastUpTs > 0 ? Math.max(0, Math.round(p.downTs - lastUpTs)) : 0;
+  lastUpTs = upTs;
+
+  currentTaps.push({
+    idx: currentTaps.length,
+    down_ts_ms: Math.round(p.downTs),
+    up_ts_ms: Math.round(upTs),
+    dur_ms: Math.max(0, Math.round(upTs - p.downTs)),
+    iki_ms: iki,
+    down_x_px: r2(dxPx), down_y_px: r2(dyPx),
+    up_x_px: r2(uxPx), up_y_px: r2(uyPx),
+    down_x: r5(dxPx / gw), down_y: r5(dyPx / gh),
+    up_x: r5(uxPx / gw), up_y: r5(uyPx / gh),
+    major_px: r2(maj), minor_px: r2(min),
+    major_norm: r5(maj / gw), minor_norm: r5(min / gh),
+    size: 0, pressure: r4(pres), orient: 0,
+    hit_digit: hitDigit
+  });
+  renderPrompt();
+}
+
+function ptrMajor(e) { return Math.max(e.width || 0, e.height || 0); }
+function ptrMinor(e) { return Math.min(e.width || 0, e.height || 0); }
+
+elGrid.addEventListener("pointerdown", e => {
+  e.preventDefault();
+  const now = performance.timeOrigin + e.timeStamp;
+  if (activePtr && activePtr.id !== e.pointerId) {
+    finalizePointer(activePtr.lastX, activePtr.lastY, now, activePtr.peakMajor, activePtr.peakMinor, activePtr.peakPressure);
+  }
+  const btn = nearestKeyEl(e.clientX, e.clientY);
+  if (btn) btn.classList.add("pressed");
+  activePtr = {
+    id: e.pointerId,
+    downX: e.clientX, downY: e.clientY,
+    lastX: e.clientX, lastY: e.clientY,
+    downTs: now,
+    peakMajor: ptrMajor(e), peakMinor: ptrMinor(e),
+    peakPressure: e.pressure || 0,
+    btn
+  };
+}, { passive: false });
+
+elGrid.addEventListener("pointermove", e => {
+  if (!activePtr || e.pointerId !== activePtr.id) return;
+  e.preventDefault();
+  activePtr.lastX = e.clientX;
+  activePtr.lastY = e.clientY;
+  activePtr.peakMajor = Math.max(activePtr.peakMajor, ptrMajor(e));
+  activePtr.peakMinor = Math.max(activePtr.peakMinor, ptrMinor(e));
+  activePtr.peakPressure = Math.max(activePtr.peakPressure, e.pressure || 0);
+}, { passive: false });
+
+elGrid.addEventListener("pointerup", e => {
+  if (!activePtr || e.pointerId !== activePtr.id) return;
+  e.preventDefault();
+  const now = performance.timeOrigin + e.timeStamp;
+  finalizePointer(
+    e.clientX, e.clientY, now,
+    Math.max(activePtr.peakMajor, ptrMajor(e)),
+    Math.max(activePtr.peakMinor, ptrMinor(e)),
+    Math.max(activePtr.peakPressure, e.pressure || 0)
+  );
+}, { passive: false });
+
+elGrid.addEventListener("pointercancel", e => {
+  if (activePtr && e.pointerId === activePtr.id) {
+    if (activePtr.btn) activePtr.btn.classList.remove("pressed");
+    activePtr = null;
+  }
+});
+
+function commitAndNext() {
+  if (currentTaps.length === 0) {
+    showToast("请先在下方九宫格盲打完本句");
+    return;
+  }
+  const p = curPrompt();
+  const gr = elGrid.getBoundingClientRect();
+  const gw = Math.max(1, gr.width), gh = Math.max(1, gr.height);
+  const keyRectsPx = {}, keyRectsNorm = {};
+  for (const el of keyEls) {
+    const rc = el.getBoundingClientRect();
+    const l = rc.left - gr.left, t = rc.top - gr.top, r = rc.right - gr.left, b = rc.bottom - gr.top;
+    keyRectsPx[el.dataset.d] = [r2(l), r2(t), r2(r), r2(b)];
+    keyRectsNorm[el.dataset.d] = [r5(l / gw), r5(t / gh), r5(r / gw), r5(b / gh)];
+  }
+  const exact = currentTaps.length === p.target_digits.length;
+  const tapsOut = currentTaps.map((t, i) => {
+    const copy = { ...t };
+    if (exact) {
+      copy.target_digit = p.target_digits[i];
+      copy.is_error = copy.target_digit !== copy.hit_digit;
+    }
+    return copy;
+  });
+  records.push({
+    v: 1,
+    source: "web_h5",
+    ts_ms: Date.now(),
+    set: p.set,
+    prompt_id: p.id,
+    text: p.text,
+    pinyin: p.pinyin,
+    target_digits: p.target_digits,
+    char_digit_lens: p.char_digit_lens,
+    posture: activePosture,
+    exact_len_match: exact,
+    tap_count: tapsOut.length,
+    target_count: p.target_digits.length,
+    geometry: {
+      screen_w: window.innerWidth,
+      screen_h: window.innerHeight,
+      dpr: r4(window.devicePixelRatio || 1),
+      ua: navigator.userAgent,
+      kb_height_level: kbHeightLevel,
+      kb_panel_h_px: r2(elPanel.getBoundingClientRect().height),
+      grid_screen_x: r2(gr.left),
+      grid_screen_y: r2(gr.top),
+      grid_w_px: r2(gw),
+      grid_h_px: r2(gh),
+      key_rects_px: keyRectsPx,
+      key_rects_norm: keyRectsNorm
+    },
+    taps: tapsOut
+  });
+  saveRecords();
+  currentTaps = []; lastUpTs = 0;
+  promptIndex = (promptIndex + 1) % activeList().length;
+  renderPrompt();
+}
+
+document.getElementById("btnRetry").addEventListener("click", () => {
+  currentTaps = []; lastUpTs = 0; renderPrompt();
+});
+document.getElementById("btnSkip").addEventListener("click", () => {
+  currentTaps = []; lastUpTs = 0;
+  promptIndex = (promptIndex + 1) % activeList().length;
+  renderPrompt();
+});
+document.getElementById("btnNextRight").addEventListener("click", commitAndNext);
+document.getElementById("btnNextSpace").addEventListener("click", commitAndNext);
+document.getElementById("btnNextEnter").addEventListener("click", commitAndNext);
+
+// Export modal & heatmap
+function drawHeatmap() {
+  const cv = document.getElementById("heatCanvas");
+  const ctx = cv.getContext("2d");
+  const W = cv.width, H = cv.height;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--kb-bg");
+  ctx.fillRect(0, 0, W, H);
+
+  // Draw 3x3 key cells
+  const cw = W / 3, ch = H / 3;
+  const labels = ["1","2","3","4","5","6","7","8","9"];
+  const centers = {};
+  ctx.strokeStyle = "rgba(128,128,136,0.35)";
+  ctx.lineWidth = 1;
+  ctx.font = "bold 16px sans-serif";
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  for (let i = 0; i < 9; i++) {
+    const col = i % 3, row = Math.floor(i / 3);
+    const x = col * cw, y = row * ch;
+    ctx.strokeRect(x + 3, y + 3, cw - 6, ch - 6);
+    ctx.fillStyle = "rgba(128,128,136,0.45)";
+    ctx.fillText(labels[i], x + cw / 2, y + ch / 2);
+    centers[labels[i]] = [x + cw / 2, y + ch / 2];
+  }
+
+  let totalTaps = 0, exactTaps = 0, errTaps = 0;
+  for (const rec of records) {
+    for (const t of rec.taps) {
+      totalTaps++;
+      const x = t.up_x * W, y = t.up_y * H;
+      if (rec.exact_len_match && t.target_digit) {
+        exactTaps++;
+        if (t.is_error) {
+          errTaps++;
+          const tc = centers[t.target_digit];
+          if (tc) {
+            ctx.strokeStyle = "rgba(214,60,40,0.45)";
+            ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(tc[0], tc[1]); ctx.stroke();
+          }
+          ctx.fillStyle = "rgba(220,45,35,0.85)";
+        } else {
+          ctx.fillStyle = "rgba(38,166,91,0.55)";
+        }
+      } else {
+        ctx.fillStyle = "rgba(120,130,150,0.45)";
+      }
+      ctx.beginPath(); ctx.arc(x, y, 2.8, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  const errPct = exactTaps > 0 ? ((errTaps * 100) / exactTaps).toFixed(2) : "0.00";
+  document.getElementById("modalStats").textContent =
+    `已采集 ${records.length} 句 / ${totalTaps} 击（长度精确对齐 ${exactTaps} 击，边缘误触 ${errTaps} 次 · ${errPct}%）`;
+}
+
+function toJsonl() {
+  return records.map(r => JSON.stringify(r)).join("\n") + (records.length ? "\n" : "");
+}
+
+elExport.addEventListener("click", () => {
+  drawHeatmap();
+  modalMask.classList.add("show");
+});
+document.getElementById("btnCloseModal").addEventListener("click", () => modalMask.classList.remove("show"));
+modalMask.addEventListener("click", e => { if (e.target === modalMask) modalMask.classList.remove("show"); });
+
+document.getElementById("btnDownload").addEventListener("click", () => {
+  if (!records.length) { showToast("暂无数据可导出"); return; }
+  const blob = new Blob([toJsonl()], { type: "application/x-ndjson;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `t9_collector_web_${new Date().toISOString().slice(0,19).replace(/[:T]/g,"-")}.jsonl`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+
+document.getElementById("btnCopy").addEventListener("click", async () => {
+  if (!records.length) { showToast("暂无数据可复制"); return; }
+  try {
+    await navigator.clipboard.writeText(toJsonl());
+    showToast("已复制全部 JSONL 数据到剪贴板");
+  } catch {
+    showToast("当前浏览器禁止剪贴板写入，请点「下载 JSONL」");
+  }
+});
+
+document.getElementById("btnClear").addEventListener("click", () => {
+  if (!confirm("确定清空浏览器本地保存的全部采集数据吗？")) return;
+  records = [];
+  saveRecords();
+  drawHeatmap();
+  showToast("已清空");
+});
+
+saveRecords();
+applyHeight();
+renderPrompt();
+</script>
+</body>
+</html>
