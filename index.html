@@ -275,7 +275,7 @@ canvas { width: 100%; height: auto; display: block; border-radius: 6px; }
       <div class="kb-bottom">
         <button class="kb-btn" style="width:54px" id="btnPrev">上一句</button>
         <button class="kb-btn" style="width:50px" id="btnSkip">跳过</button>
-        <button class="kb-btn face" style="flex:1" id="btnNextSpace">空格 / 下一句</button>
+        <button class="kb-btn face" style="flex:1" id="btnSpaceDummy">空格</button>
         <button class="kb-btn" style="width:50px">中/En</button>
         <button class="kb-btn accent" style="width:58px;font-size:13px" id="btnNextEnter">下一句</button>
       </div>
@@ -566,7 +566,6 @@ document.getElementById("btnSkip").addEventListener("click", () => {
   promptIndex = (promptIndex + 1) % activeList().length;
   renderPrompt();
 });
-document.getElementById("btnNextSpace").addEventListener("click", commitAndNext);
 document.getElementById("btnNextEnter").addEventListener("click", commitAndNext);
 
 // Export modal & heatmap
