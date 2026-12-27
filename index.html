@@ -91,6 +91,7 @@ html, body {
   color: var(--sub);
   text-align: center; white-space: nowrap;
   cursor: pointer;
+  touch-action: manipulation;
 }
 .chip.flex { flex: 1; padding: 0 4px; }
 .chip.on {
@@ -169,6 +170,7 @@ html, body {
   font-size: 13px; font-weight: 500;
   display: flex; align-items: center; justify-content: center;
   cursor: pointer; padding: 0;
+  touch-action: manipulation;
 }
 .kb-btn:active { background: var(--key-act-press); }
 .kb-btn.accent { background: var(--accent); color: #fff; font-weight: 700; }
@@ -429,6 +431,12 @@ function finalizePointer(upClientX, upClientY, upTs, maj, min, pres) {
 
 function ptrMajor(e) { return Math.max(e.width || 0, e.height || 0); }
 function ptrMinor(e) { return Math.min(e.width || 0, e.height || 0); }
+
+// Prevent iOS Safari double-tap zoom and pinch zoom without breaking pointer events
+elGrid.addEventListener("touchend", e => { e.preventDefault(); }, { passive: false });
+document.addEventListener("dblclick", e => { e.preventDefault(); }, { passive: false });
+document.addEventListener("gesturestart", e => { e.preventDefault(); }, { passive: false });
+document.addEventListener("gesturechange", e => { e.preventDefault(); }, { passive: false });
 
 elGrid.addEventListener("pointerdown", e => {
   e.preventDefault();
