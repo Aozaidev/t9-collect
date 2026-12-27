@@ -274,8 +274,8 @@ canvas { width: 100%; height: auto; display: block; border-radius: 6px; }
         </div>
       </div>
       <div class="kb-bottom">
-        <button class="kb-btn" style="width:54px" id="btnSkip">跳过</button>
-        <button class="kb-btn" style="width:50px">123</button>
+        <button class="kb-btn" style="width:54px" id="btnPrev">上一句</button>
+        <button class="kb-btn" style="width:50px" id="btnSkip">跳过</button>
         <button class="kb-btn face" style="flex:1" id="btnNextSpace">空格 / 下一句</button>
         <button class="kb-btn" style="width:50px">中/En</button>
         <button class="kb-btn accent" style="width:58px;font-size:16px" id="btnNextEnter">↵</button>
@@ -548,6 +548,19 @@ function commitAndNext() {
 
 document.getElementById("btnRetry").addEventListener("click", () => {
   currentTaps = []; lastUpTs = 0; renderPrompt();
+});
+document.getElementById("btnPrev").addEventListener("click", () => {
+  const list = activeList();
+  if (!list.length) return;
+  currentTaps = []; lastUpTs = 0;
+  promptIndex = (promptIndex - 1 + list.length) % list.length;
+  const prevP = curPrompt();
+  if (records.length > 0 && records[records.length - 1].prompt_id === prevP.id && records[records.length - 1].set === prevP.set) {
+    records.pop();
+    saveRecords();
+    showToast("已撤回上一句，可重打");
+  }
+  renderPrompt();
 });
 document.getElementById("btnSkip").addEventListener("click", () => {
   currentTaps = []; lastUpTs = 0;
