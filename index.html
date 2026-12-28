@@ -206,6 +206,32 @@ canvas { width: 100%; height: auto; display: block; border-radius: 6px; }
 }
 .m-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 .m-btn.danger { color: #C9302C; }
+.m-btn.span2 { grid-column: 1 / -1; }
+.wx-tip {
+  display: none; margin: 8px 0 6px; padding: 8px 10px; border-radius: 8px;
+  background: rgba(184,38,26,0.10); border: 1px solid rgba(184,38,26,0.28);
+  color: var(--text); font-size: 12px; line-height: 1.45;
+}
+.wx-tip.show { display: block; }
+.export-box-wrap { margin-top: 8px; }
+.export-box-hdr {
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 11.5px; color: var(--sub); margin-bottom: 4px;
+}
+.export-box {
+  width: 100%; height: 84px; padding: 6px 8px; border-radius: 8px;
+  border: 1px solid var(--chip-bd); background: var(--bg); color: var(--text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px; line-height: 1.35; resize: none;
+  user-select: text !important; -webkit-user-select: text !important;
+  -webkit-touch-callout: default !important; touch-action: auto;
+}
+.chunk-bar {
+  display: none; align-items: center; gap: 6px; margin-top: 8px;
+}
+.chunk-bar.show { display: flex; }
+.chunk-bar .m-btn { padding: 8px 10px; font-size: 12.5px; }
+.chunk-info { font-size: 12px; color: var(--sub); white-space: nowrap; }
 .toast {
   position: fixed; top: 18%; left: 50%; transform: translateX(-50%);
   background: rgba(24,22,20,0.88); color: #fff;
@@ -289,11 +315,25 @@ canvas { width: 100%; height: auto; display: block; border-radius: 6px; }
     <div class="stat-line" id="modalStats"></div>
     <div class="canvas-wrap"><canvas id="heatCanvas" width="360" height="240"></canvas></div>
     <div class="stat-line" style="font-size:11.5px">绿点 = 命中目标键；红点 = 边缘误触（连线指向目标键中心）。数据自动保存在本地浏览器，不会上传任何服务器。</div>
+    <div class="wx-tip" id="wxTip">检测到微信 / QQ 内置浏览器：文件下载常被拦截。请直接点「复制全部」粘贴到备忘录/邮件，或用下方「分片复制」分条发微信（<b>切勿点“在默认浏览器打开”</b>，否则本地数据不互通）。</div>
+    <div class="export-box-wrap">
+      <div class="export-box-hdr">
+        <span id="exportBoxLabel">数据预览（可长按全选手动复制）</span>
+        <span id="exportSizeInfo"></span>
+      </div>
+      <textarea id="exportBox" class="export-box" readonly spellcheck="false" placeholder="暂无采集数据"></textarea>
+    </div>
+    <div class="chunk-bar" id="chunkBar">
+      <button class="m-btn" id="btnChunkPrev" style="flex:0 0 auto">上一片</button>
+      <button class="m-btn primary" id="btnCopyChunk" style="flex:1">分片复制（第 1/1 片）</button>
+      <button class="m-btn" id="btnChunkNext" style="flex:0 0 auto">下一片</button>
+    </div>
     <div class="modal-actions">
-      <button class="m-btn primary" id="btnDownload">下载 JSONL</button>
-      <button class="m-btn" id="btnCopy">复制全部数据</button>
+      <button class="m-btn primary" id="btnCopy">复制全部数据</button>
+      <button class="m-btn" id="btnDownload">下载 JSONL</button>
+      <button class="m-btn" id="btnShare" style="display:none">系统分享 / 发送</button>
       <button class="m-btn danger" id="btnClear">清空本地数据</button>
-      <button class="m-btn" id="btnCloseModal">关闭</button>
+      <button class="m-btn span2" id="btnCloseModal">关闭</button>
     </div>
   </div>
 </div>
@@ -627,8 +667,68 @@ function toJsonl() {
   return records.map(r => JSON.stringify(r)).join("\n") + (records.length ? "\n" : "");
 }
 
+function buildJsonlChunks(maxChars = 7500) {
+  const chunks = [];
+  let cur = "";
+  for (const r of records) {
+    const line = JSON.stringify(r) + "\n";
+    if (cur.length > 0 && cur.length + line.length > maxChars) {
+      chunks.push(cur);
+      cur = line;
+    } else {
+      cur += line;
+    }
+  }
+  if (cur.length > 0) chunks.push(cur);
+  return chunks;
+}
+
+const elExportBox = document.getElementById("exportBox");
+const elExportBoxLabel = document.getElementById("exportBoxLabel");
+const elExportSizeInfo = document.getElementById("exportSizeInfo");
+const elChunkBar = document.getElementById("chunkBar");
+const elBtnCopyChunk = document.getElementById("btnCopyChunk");
+const elBtnShare = document.getElementById("btnShare");
+const elWxTip = document.getElementById("wxTip");
+let exportChunks = [];
+let currentChunkIdx = 0;
+
+if (/MicroMessenger|QQ\//i.test(navigator.userAgent)) {
+  elWxTip.classList.add("show");
+}
+if (typeof navigator.share === "function") {
+  elBtnShare.style.display = "";
+}
+
+function legacyCopyFromBox(text) {
+  elExportBox.value = text;
+  elExportBox.focus();
+  elExportBox.select();
+  try { elExportBox.setSelectionRange(0, text.length); } catch {}
+  let ok = false;
+  try { ok = document.execCommand("copy"); } catch { ok = false; }
+  return ok;
+}
+
+function refreshExportModalData() {
+  const full = toJsonl();
+  exportChunks = buildJsonlChunks(7500);
+  if (currentChunkIdx >= exportChunks.length) currentChunkIdx = 0;
+  elExportBox.value = full;
+  elExportBoxLabel.textContent = "全部 JSONL（可长按全选手动复制）";
+  const kb = (new Blob([full]).size / 1024).toFixed(1);
+  elExportSizeInfo.textContent = records.length ? `${records.length} 句 · ${kb} KB` : "";
+  if (exportChunks.length > 1) {
+    elChunkBar.classList.add("show");
+    elBtnCopyChunk.textContent = `分片复制（第 ${currentChunkIdx + 1}/${exportChunks.length} 片）`;
+  } else {
+    elChunkBar.classList.remove("show");
+  }
+}
+
 elExport.addEventListener("click", () => {
   drawHeatmap();
+  refreshExportModalData();
   modalMask.classList.add("show");
 });
 document.getElementById("btnCloseModal").addEventListener("click", () => modalMask.classList.remove("show"));
@@ -641,17 +741,81 @@ document.getElementById("btnDownload").addEventListener("click", () => {
   const a = document.createElement("a");
   a.href = url;
   a.download = `t9_collector_web_${new Date().toISOString().slice(0,19).replace(/[:T]/g,"-")}.jsonl`;
+  document.body.appendChild(a);
   a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
 });
 
 document.getElementById("btnCopy").addEventListener("click", async () => {
   if (!records.length) { showToast("暂无数据可复制"); return; }
+  const full = toJsonl();
+  elExportBoxLabel.textContent = "全部 JSONL（已全选，可直接粘贴）";
+  if (legacyCopyFromBox(full)) {
+    showToast(`已复制全部 ${records.length} 句 JSONL 到剪贴板`);
+    return;
+  }
   try {
-    await navigator.clipboard.writeText(toJsonl());
-    showToast("已复制全部 JSONL 数据到剪贴板");
+    await navigator.clipboard.writeText(full);
+    showToast(`已复制全部 ${records.length} 句 JSONL 到剪贴板`);
   } catch {
-    showToast("当前浏览器禁止剪贴板写入，请点「下载 JSONL」");
+    elExportBox.focus();
+    elExportBox.select();
+    try { elExportBox.setSelectionRange(0, full.length); } catch {}
+    showToast("请长按上方文本框 → 全选 → 复制，或点「分片复制」");
+  }
+});
+
+document.getElementById("btnChunkPrev").addEventListener("click", () => {
+  if (!exportChunks.length) return;
+  currentChunkIdx = (currentChunkIdx - 1 + exportChunks.length) % exportChunks.length;
+  elBtnCopyChunk.textContent = `分片复制（第 ${currentChunkIdx + 1}/${exportChunks.length} 片）`;
+  elExportBox.value = exportChunks[currentChunkIdx];
+  elExportBoxLabel.textContent = `当前显示第 ${currentChunkIdx + 1}/${exportChunks.length} 片（可长按全选）`;
+});
+
+document.getElementById("btnChunkNext").addEventListener("click", () => {
+  if (!exportChunks.length) return;
+  currentChunkIdx = (currentChunkIdx + 1) % exportChunks.length;
+  elBtnCopyChunk.textContent = `分片复制（第 ${currentChunkIdx + 1}/${exportChunks.length} 片）`;
+  elExportBox.value = exportChunks[currentChunkIdx];
+  elExportBoxLabel.textContent = `当前显示第 ${currentChunkIdx + 1}/${exportChunks.length} 片（可长按全选）`;
+});
+
+elBtnCopyChunk.addEventListener("click", async () => {
+  if (!exportChunks.length) { showToast("暂无数据可复制"); return; }
+  const idx = currentChunkIdx;
+  const total = exportChunks.length;
+  const part = exportChunks[idx];
+  elExportBoxLabel.textContent = `第 ${idx + 1}/${total} 片（已选中，可直接发微信）`;
+  let ok = legacyCopyFromBox(part);
+  if (!ok) {
+    try { await navigator.clipboard.writeText(part); ok = true; } catch {}
+  }
+  if (ok) {
+    showToast(`已复制第 ${idx + 1}/${total} 片，粘贴发微信后继续点下一片`);
+    currentChunkIdx = (idx + 1) % total;
+    elBtnCopyChunk.textContent = `分片复制（第 ${currentChunkIdx + 1}/${total} 片）`;
+  } else {
+    showToast(`请长按上方文本框 → 全选 → 复制（第 ${idx + 1}/${total} 片）`);
+  }
+});
+
+elBtnShare.addEventListener("click", async () => {
+  if (!records.length) { showToast("暂无数据可分享"); return; }
+  const full = toJsonl();
+  const fname = `t9_collector_web_${new Date().toISOString().slice(0,19).replace(/[:T]/g,"-")}.txt`;
+  try {
+    const file = new File([full], fname, { type: "text/plain" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ title: fname, files: [file] });
+      return;
+    }
+    await navigator.share({ title: fname, text: full });
+  } catch (err) {
+    if (err && err.name !== "AbortError") {
+      showToast("系统分享不可用，请用「复制全部」或「分片复制」");
+    }
   }
 });
 
@@ -660,6 +824,7 @@ document.getElementById("btnClear").addEventListener("click", () => {
   records = [];
   saveRecords();
   drawHeatmap();
+  refreshExportModalData();
   showToast("已清空");
 });
 
