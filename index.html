@@ -315,7 +315,11 @@ canvas { width: 100%; height: auto; display: block; border-radius: 6px; }
     <div class="stat-line" id="modalStats"></div>
     <div class="canvas-wrap"><canvas id="heatCanvas" width="360" height="240"></canvas></div>
     <div class="stat-line" style="font-size:11.5px">绿点 = 命中目标键；红点 = 边缘误触（连线指向目标键中心）。数据自动保存在本地浏览器，不会上传任何服务器。</div>
-    <div class="wx-tip" id="wxTip">检测到微信 / QQ 内置浏览器：文件下载常被拦截。请直接点「复制全部」粘贴到备忘录/邮件，或用下方「分片复制」分条发微信（<b>切勿点“在默认浏览器打开”</b>，否则本地数据不互通）。</div>
+    <div class="wx-tip" id="wxTip">检测到微信 / QQ 内置浏览器：文件下载常被拦截。推荐直接点下方「<b>一键提交给开发者</b>」，1 秒直传无需复制（<b>切勿点“在默认浏览器打开”</b>，否则本地数据不互通）。</div>
+    <div class="modal-actions" style="margin-top:8px">
+      <button class="m-btn primary span2" id="btnUpload" style="padding:12px 10px;font-size:14px">一键提交给开发者</button>
+    </div>
+    <div class="stat-line" id="uploadStatus" style="display:none;font-size:12px;color:var(--accent);font-weight:600"></div>
     <div class="export-box-wrap">
       <div class="export-box-hdr">
         <span id="exportBoxLabel">数据预览（可长按全选手动复制）</span>
@@ -329,7 +333,7 @@ canvas { width: 100%; height: auto; display: block; border-radius: 6px; }
       <button class="m-btn" id="btnChunkNext" style="flex:0 0 auto">下一片</button>
     </div>
     <div class="modal-actions">
-      <button class="m-btn primary" id="btnCopy">复制全部数据</button>
+      <button class="m-btn" id="btnCopy">复制全部数据</button>
       <button class="m-btn" id="btnDownload">下载 JSONL</button>
       <button class="m-btn" id="btnShare" style="display:none">系统分享 / 发送</button>
       <button class="m-btn danger" id="btnClear">清空本地数据</button>
@@ -689,7 +693,10 @@ const elExportSizeInfo = document.getElementById("exportSizeInfo");
 const elChunkBar = document.getElementById("chunkBar");
 const elBtnCopyChunk = document.getElementById("btnCopyChunk");
 const elBtnShare = document.getElementById("btnShare");
+const elBtnUpload = document.getElementById("btnUpload");
+const elUploadStatus = document.getElementById("uploadStatus");
 const elWxTip = document.getElementById("wxTip");
+const UPLOAD_ENDPOINT = "https://aozai.cc/t9-collect/upload";
 let exportChunks = [];
 let currentChunkIdx = 0;
 
@@ -733,6 +740,42 @@ elExport.addEventListener("click", () => {
 });
 document.getElementById("btnCloseModal").addEventListener("click", () => modalMask.classList.remove("show"));
 modalMask.addEventListener("click", e => { if (e.target === modalMask) modalMask.classList.remove("show"); });
+
+elBtnUpload.addEventListener("click", async () => {
+  if (!records.length) { showToast("暂无数据可提交"); return; }
+  const full = toJsonl();
+  elBtnUpload.disabled = true;
+  elBtnUpload.textContent = "正在提交…";
+  elUploadStatus.style.display = "block";
+  elUploadStatus.style.color = "var(--sub)";
+  elUploadStatus.textContent = `正在上传 ${records.length} 句数据，请稍候…`;
+  try {
+    const resp = await fetch(UPLOAD_ENDPOINT, {
+      method: "POST",
+      mode: "cors",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: full,
+    });
+    const text = await resp.text();
+    let info = null;
+    try { info = JSON.parse(text); } catch {}
+    if (resp.ok && info && info.ok) {
+      const idStr = info.id ? `（编号 ${info.id}）` : "";
+      elUploadStatus.style.color = "#26A65B";
+      elUploadStatus.textContent = `提交成功！已收到 ${info.lines || records.length} 句${idStr}，非常感谢！`;
+      showToast("提交成功，非常感谢！");
+    } else {
+      throw new Error((info && info.error) || `HTTP ${resp.status}`);
+    }
+  } catch (err) {
+    elUploadStatus.style.color = "#C9302C";
+    elUploadStatus.textContent = `提交失败（${err && err.message ? err.message : "网络错误"}），请稍后重试或改用下方分片复制。`;
+    showToast("提交失败，请重试或用下方复制");
+  } finally {
+    elBtnUpload.disabled = false;
+    elBtnUpload.textContent = "一键提交给开发者";
+  }
+});
 
 document.getElementById("btnDownload").addEventListener("click", () => {
   if (!records.length) { showToast("暂无数据可导出"); return; }
